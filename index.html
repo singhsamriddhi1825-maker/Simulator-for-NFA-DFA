@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Regex → NFA &amp; DFA Simulator | Compiler Design PBL</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon" aria-hidden="true">δ</div>
+      <div>
+        <h1>Regex → NFA &amp; DFA Simulator</h1>
+        <p class="subtitle">Compiler Design PBL · Thompson's Construction · Subset Construction · DFA Minimization</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a href="tests.html" class="btn btn-ghost btn-sm" title="Open automated unit &amp; equivalence test suite">
+        Test Suite
+      </a>
+      <button id="syntaxBtn" class="btn btn-ghost btn-sm" type="button">
+        Syntax Guide
+      </button>
+      <button id="themeBtn" class="btn btn-ghost btn-sm" type="button" aria-label="Toggle dark mode">
+        Dark Mode
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Regex Input & Pipeline Bar -->
+    <section class="card control-bar">
+      <div class="regex-input-row">
+        <label for="regexInput" class="input-label">Regular Expression</label>
+        <div class="regex-field-group">
+          <div class="input-with-addon">
+            <input
+              id="regexInput"
+              type="text"
+              class="mono-input"
+              value="(a|b)*abb"
+              placeholder="e.g. (a|b)*abb, [a-z]([a-z]|[0-9])*"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <button id="insertEpsilonBtn" type="button" class="addon-btn" title="Insert epsilon (ε)">
+              + ε
+            </button>
+          </div>
+          <button id="compileBtn" type="button" class="btn btn-primary">
+            Compile Regex
+          </button>
+        </div>
+        <label class="toggle-check" title="Include explicit dead/trap state (∅) for missing DFA transitions">
+          <input id="trapToggle" type="checkbox" />
+          <span>Show Trap State (∅)</span>
+        </label>
+      </div>
+
+      <div class="presets-row">
+        <span class="presets-label">Presets:</span>
+        <div id="presetsContainer" class="presets-list"></div>
+      </div>
+
+      <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+
+      <div class="pipeline-strip" id="pipelineStrip">
+        <div class="pipe-chip">
+          <span class="pipe-key">Explicit Concat</span>
+          <code id="explicitOut" class="pipe-val">—</code>
+        </div>
+        <div class="pipe-chip">
+          <span class="pipe-key">Postfix (RPN)</span>
+          <code id="postfixOut" class="pipe-val">—</code>
+        </div>
+        <div class="pipe-chip">
+          <span class="pipe-key">Alphabet Σ</span>
+          <code id="alphabetOut" class="pipe-val">—</code>
+        </div>
+        <div class="pipe-metrics">
+          <span class="metric-pill" id="metricNfa">ε-NFA: 0</span>
+          <span class="metric-arrow">→</span>
+          <span class="metric-pill" id="metricDfa">DFA: 0</span>
+          <span class="metric-arrow">→</span>
+          <span class="metric-pill metric-accent" id="metricMin">Min-DFA: 0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workbench Grid -->
+    <section class="workbench">
+      <!-- Left: Graph Canvas + Simulator -->
+      <div class="workbench-main">
+        <div class="card graph-card">
+          <div class="stage-header">
+            <div class="stage-tabs" role="tablist">
+              <button class="stage-tab active" data-stage="NFA" role="tab" aria-selected="true">
+                1. ε-NFA <span class="tab-sub">Thompson</span>
+              </button>
+              <button class="stage-tab" data-stage="DFA" role="tab" aria-selected="false">
+                2. DFA <span class="tab-sub">Subset</span>
+              </button>
+              <button class="stage-tab" data-stage="MIN_DFA" role="tab" aria-selected="false">
+                3. Minimal DFA <span class="tab-sub">Partition</span>
+              </button>
+              <button class="stage-tab" data-stage="AST" role="tab" aria-selected="false">
+                Parse Tree <span class="tab-sub">AST</span>
+              </button>
+            </div>
+            <div class="canvas-tools">
+              <button id="zoomOutBtn" class="icon-btn" type="button" title="Zoom out">−</button>
+              <button id="zoomInBtn" class="icon-btn" type="button" title="Zoom in">+</button>
+              <button id="fitBtn" class="btn btn-ghost btn-xs" type="button" title="Fit diagram to view">Fit</button>
+              <button id="resetLayoutBtn" class="btn btn-ghost btn-xs" type="button" title="Reset dragged nodes">Reset</button>
+              <button id="exportSvgBtn" class="btn btn-ghost btn-xs" type="button" title="Download diagram as SVG">SVG</button>
+              <button id="exportPngBtn" class="btn btn-ghost btn-xs" type="button" title="Download diagram as PNG">PNG</button>
+            </div>
+          </div>
+
+          <div class="svg-wrapper" id="svgWrapper">
+            <svg id="graphSvg" class="graph-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+            <div id="nodeTooltip" class="node-tooltip hidden"></div>
+            <div class="canvas-legend" id="canvasLegend">
+              <span class="legend-item"><span class="dot dot-start"></span>Start</span>
+              <span class="legend-item"><span class="dot dot-accept"></span>Accept</span>
+              <span class="legend-item"><span class="dot dot-active"></span>Active</span>
+              <span class="legend-item"><span class="line-eps"></span>ε-move</span>
+              <span class="legend-hint">Drag nodes · Scroll to zoom · Drag canvas to pan</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive String Simulator -->
+        <div class="card sim-card">
+          <div class="sim-top">
+            <div class="sim-title-row">
+              <h2>String Simulation</h2>
+              <span id="simTargetBadge" class="badge badge-info">Simulating on: ε-NFA</span>
+            </div>
+            <div class="sim-input-row">
+              <input
+                id="testStringInput"
+                type="text"
+                class="mono-input"
+                value="aabb"
+                placeholder="Enter input string (leave blank for ε)"
+                spellcheck="false"
+                autocomplete="off"
+              />
+              <button id="testEpsilonBtn" type="button" class="btn btn-ghost btn-sm" title="Test empty string (ε)">
+                Empty (ε)
+              </button>
+              <button id="genSamplesBtn" type="button" class="btn btn-ghost btn-sm" title="Generate sample accepted &amp; rejected strings">
+                Auto Samples
+              </button>
+            </div>
+          </div>
+
+          <div class="sim-controls-row">
+            <div class="sim-buttons">
+              <button id="simRunBtn" type="button" class="btn btn-primary btn-sm">Run All</button>
+              <button id="simPrevBtn" type="button" class="btn btn-ghost btn-sm">◀ Step</button>
+              <button id="simNextBtn" type="button" class="btn btn-ghost btn-sm">Step ▶</button>
+              <button id="simPlayBtn" type="button" class="btn btn-ghost btn-sm">Play</button>
+              <button id="simResetBtn" type="button" class="btn btn-ghost btn-sm">Reset</button>
+            </div>
+            <div class="sim-speed">
+              <label for="speedSelect">Speed:</label>
+              <select id="speedSelect">
+                <option value="1100">0.5x</option>
+                <option value="650" selected>1x</option>
+                <option value="320">2x</option>
+              </select>
+            </div>
+            <div id="verdictBadge" class="verdict-badge verdict-neutral">Ready</div>
+          </div>
+
+          <!-- Input Tape -->
+          <div class="tape-section">
+            <div class="tape-label">Input Tape:</div>
+            <div id="inputTape" class="input-tape"></div>
+          </div>
+
+          <div id="stepNarration" class="step-narration">
+            Enter a string and click Run All or Step ▶ to trace execution.
+          </div>
+
+          <div id="autoSamplesBar" class="auto-samples hidden"></div>
+        </div>
+      </div>
+
+      <!-- Right: Inspector Panels -->
+      <aside class="workbench-side">
+        <div class="card inspector-card">
+          <div class="inspector-tabs" role="tablist">
+            <button class="insp-tab active" data-insp="table">Transition Table</button>
+            <button class="insp-tab" data-insp="steps">Derivation Steps</button>
+            <button class="insp-tab" data-insp="trace">Exec Trace</button>
+            <button class="insp-tab" data-insp="batch">Batch Test</button>
+          </div>
+
+          <div class="inspector-body">
+            <!-- Panel 1: Transition Table & 5-Tuple -->
+            <div id="insp-table" class="insp-pane active">
+              <div class="pane-toolbar">
+                <h3>Formal 5-Tuple &amp; Transition Table</h3>
+                <button id="exportMdBtn" type="button" class="btn btn-ghost btn-xs">Export MD</button>
+              </div>
+              <div id="tupleBox" class="tuple-box"></div>
+              <div id="transitionTableWrap" class="table-wrap"></div>
+            </div>
+
+            <!-- Panel 2: Derivation Steps -->
+            <div id="insp-steps" class="insp-pane">
+              <div class="pane-toolbar">
+                <h3 id="stepsTitle">Algorithm Derivation</h3>
+              </div>
+              <div id="stepsWrap" class="table-wrap"></div>
+            </div>
+
+            <!-- Panel 3: Execution Trace -->
+            <div id="insp-trace" class="insp-pane">
+              <div class="pane-toolbar">
+                <h3>Step-by-Step Execution Trace</h3>
+              </div>
+              <div id="traceWrap" class="table-wrap"></div>
+            </div>
+
+            <!-- Panel 4: Batch Tester -->
+            <div id="insp-batch" class="insp-pane">
+              <div class="pane-toolbar">
+                <h3>Multi-String Equivalence Tester</h3>
+                <button id="runBatchBtn" type="button" class="btn btn-primary btn-xs">Test All</button>
+              </div>
+              <p class="helper-text">
+                Enter one string per line (use <code>ε</code> or a blank line for empty string) to verify NFA, DFA, and Minimal DFA equivalence.
+              </p>
+              <textarea id="batchInput" class="batch-textarea" rows="5" spellcheck="false">abb
+aabb
+babb
+ab
+ba
+ε</textarea>
+              <div id="batchResultsWrap" class="table-wrap"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <!-- Syntax Guide Modal -->
+  <div id="syntaxModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="syntaxModalTitle">
+    <div class="modal-backdrop" id="syntaxBackdrop"></div>
+    <div class="modal-content card">
+      <div class="modal-header">
+        <h2 id="syntaxModalTitle">Supported Regular Expression Syntax</h2>
+        <button id="closeSyntaxBtn" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Construct</th>
+              <th>Syntax</th>
+              <th>Example</th>
+              <th>Meaning</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Literal</td><td><code>a</code>, <code>0</code>, <code>\.</code></td><td><code>ab</code></td><td>Concatenation of literals (implicit <code>·</code>)</td></tr>
+            <tr><td>Epsilon</td><td><code>ε</code> or <code>\e</code></td><td><code>a|ε</code></td><td>Empty string (length 0)</td></tr>
+            <tr><td>Union</td><td><code>|</code></td><td><code>a|b</code></td><td>Either <code>a</code> or <code>b</code></td></tr>
+            <tr><td>Kleene Star</td><td><code>*</code></td><td><code>a*</code></td><td>Zero or more repetitions</td></tr>
+            <tr><td>Kleene Plus</td><td><code>+</code></td><td><code>a+</code></td><td>One or more repetitions</td></tr>
+            <tr><td>Optional</td><td><code>?</code></td><td><code>a?</code></td><td>Zero or one occurrence</td></tr>
+            <tr><td>Grouping</td><td><code>(...)</code></td><td><code>(a|b)*</code></td><td>Overrides operator precedence</td></tr>
+            <tr><td>Char Class</td><td><code>[a-z]</code>, <code>[0-9]</code></td><td><code>[a-c]+</code></td><td>Expands to <code>(a|b|c)+</code></td></tr>
+            <tr><td>Escaped Op</td><td><code>\*</code>, <code>\+</code>, <code>\(</code></td><td><code>a\+b</code></td><td>Matches literal operator character</td></tr>
+          </tbody>
+        </table>
+        <p class="helper-text" style="margin-top: 12px;">
+          <strong>Operator Precedence (highest to lowest):</strong> Parentheses <code>()</code> → Quantifiers <code>* + ?</code> → Concatenation <code>·</code> → Alternation <code>|</code>.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="src/regex.js"></script>
+  <script src="src/nfa.js"></script>
+  <script src="src/dfa.js"></script>
+  <script src="src/layout.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

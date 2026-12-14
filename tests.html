@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test Suite | Regex → NFA &amp; DFA Simulator</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .test-summary {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .test-stat {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .test-pass {
+      color: var(--accept);
+    }
+
+    .test-fail {
+      color: var(--reject);
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-icon">✓</div>
+      <div>
+        <h1>Automated Verification &amp; Equivalence Test Suite</h1>
+        <p class="subtitle">Validates Regex Parser, Thompson ε-NFA, Subset DFA, Minimal DFA &amp; Language Equivalence
+        </p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <a href="index.html" class="btn btn-primary btn-sm">← Back to Simulator</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card test-summary">
+      <div id="testSummary" class="test-stat">Running tests...</div>
+      <button id="rerunBtn" class="btn btn-ghost btn-sm" type="button">Re-run All Tests</button>
+    </section>
+
+    <section class="card" style="padding: 16px 18px;">
+      <div id="testResults" class="table-wrap"></div>
+    </section>
+  </main>
+
+  <script src="src/regex.js"></script>
+  <script src="src/nfa.js"></script>
+  <script src="src/dfa.js"></script>
+  <script src="src/tests.js"></script>
+</body>
+
+</html>
